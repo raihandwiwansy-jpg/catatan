@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catatan Harian PWA</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial;background:#f4f6f9;padding:20px}
+.dark{background:#121212;color:white}
+.container{max-width:750px;margin:auto;background:white;padding:20px;border-radius:12px}
+.dark .container{background:#1e1e1e}
+textarea,input{width:100%;padding:10px;margin-top:5px;border-radius:8px}
+button{padding:10px;margin-top:10px;border:none;border-radius:8px;background:#4CAF50;color:white;cursor:pointer}
+.note{background:#eee;padding:10px;margin-top:10px;border-radius:8px}
+.dark .note{background:#2a2a2a}
+.actions{display:flex;gap:5px;margin-top:5px}
+.delete{background:red}
+img{max-width:100%;margin-top:5px;border-radius:8px}
+canvas{margin-top:20px}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+<h2>📔 Catatan Harian PWA</h2>
+<button onclick="toggleDark()">🌙 Mode</button>
+<button onclick="installApp()">📲 Install App</button>
+
+<textarea id="noteInput" placeholder="Tulis..."></textarea>
+<button onclick="addNote()">Simpan</button>
+
+<div id="notes"></div>
+<canvas id="chart"></canvas>
+</div>
+
+<script>
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+
+function installApp(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+  } else {
+    alert('Browser tidak support install');
+  }
+}
+
+function getNotes(){return JSON.parse(localStorage.getItem('notes'))||[]}
+function saveNotes(n){localStorage.setItem('notes',JSON.stringify(n))}
+
+function addNote(){
+ let text=noteInput.value.trim();
+ if(!text)return alert('Isi dulu');
+ let notes=getNotes();
+ notes.push({text,date:new Date().toISOString()});
+ saveNotes(notes);
+ noteInput.value='';renderNotes();
+}
+
+function renderNotes(){
+ let notes=getNotes();
+ let divNotes=document.getElementById('notes');
+ divNotes.innerHTML='';
+ notes.forEach(n=>{
+  let div=document.createElement('div');
+  div.className='note';
+  div.innerHTML=`${n.text}<br><small>${new Date(n.date).toLocaleString()}</small>`;
+  divNotes.appendChild(div);
+ });
+ generateChart();
+}
+
+function toggleDark(){document.body.classList.toggle('dark')}
+
+function generateChart(){
+ let notes=getNotes();
+ let map={};
+ notes.forEach(n=>{
+  let d=n.date.split('T')[0];
+  map[d]=(map[d]||0)+1;
+ });
+ let labels=Object.keys(map);
+ let data=Object.values(map);
+ let ctx=document.getElementById('chart');
+ new Chart(ctx,{type:'bar',data:{labels:labels,datasets:[{label:'Catatan',data:data}]}});
+}
+
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js');
+}
+
+renderNotes();
+</script>
+
+</body>
+</html>
